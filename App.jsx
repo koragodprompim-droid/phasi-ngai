@@ -123,6 +123,25 @@ function calcTax(net) {
 
 const STORE_KEY = "influ_tax_v2";
 
+const COACH = {
+  dash: ["\ud83d\udc4b", "นี่คือภาพรวมเงิน & ภาษีของคุณ — เริ่มที่แท็บ \u201cรายได้\u201d เพื่อเพิ่มงานแรก แล้วระบบจะคำนวณภาษีให้อัตโนมัติ"],
+  income: ["\ud83d\udcb0", "เพิ่มงานทีละชิ้น ระบบหักภาษี ณ ที่จ่าย 3% ให้อัตโนมัติ และแนบใบ 50 ทวิ/ใบเสร็จเก็บไว้รอวันยื่นได้"],
+  tax: ["\ud83e\uddee", "ติ๊กค่าลดหย่อนที่คุณมี (ประกัน กองทุน บริจาค ฯลฯ) ระบบจะคำนวณภาษีใหม่ให้ทันที"],
+  file: ["\ud83d\udce4", "มีคู่มือยื่น ภ.ง.ด.90 แบบจับมือทำทีละขั้น พร้อมปุ่มคัดลอกตัวเลขไปกรอกในระบบสรรพากร"],
+  ai: ["\ud83e\udd16", "ถามผู้ช่วย AI เรื่องภาษีได้เลย เช่น \u201cเดือนนี้ควรกันเงินภาษีเท่าไหร่\u201d"],
+};
+function CoachTip({ tab, tips, setTips }) {
+  const t = COACH[tab];
+  if (!t || tips[tab]) return null;
+  return (
+    <div className="coach" style={{ display: "flex", gap: 12, alignItems: "flex-start", background: "linear-gradient(135deg, rgba(94,92,230,.13), rgba(142,140,255,.07))", border: `1px solid ${C.line}`, borderRadius: 16, padding: "13px 14px", marginBottom: 16 }}>
+      <div style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>{t[0]}</div>
+      <div style={{ flex: 1, fontSize: 13, color: C.ink, lineHeight: 1.55 }}>{t[1]}</div>
+      <button onClick={() => setTips({ ...tips, [tab]: true })} title="ปิดคำแนะนำ" style={{ background: "none", border: "none", color: C.inkFaint, cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 2, flexShrink: 0 }}>\u2715</button>
+    </div>
+  );
+}
+
 export default function App() {
   const year = 2568;
   const [tab, setTab] = useState("dash");
@@ -133,6 +152,7 @@ export default function App() {
   const [docs, setDocs] = useState({});
   const [theme, setTheme] = useState("light");
   const [onboardSeen, setOnboardSeen] = useState(false);
+  const [tips, setTips] = useState({});
 
   useEffect(() => {
     (async () => {
@@ -146,6 +166,7 @@ export default function App() {
           if (d.docs) setDocs(d.docs);
           if (d.theme) setTheme(d.theme);
           if (d.onboardSeen) setOnboardSeen(true);
+          if (d.tips) setTips(d.tips);
         }
       } catch (e) {}
       setLoaded(true);
@@ -153,7 +174,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!loaded) return;
-    (async () => { try { await window.storage.set(STORE_KEY, JSON.stringify({ entries, deductions, member, docs, theme, onboardSeen })); } catch (e) {} })();
+    (async () => { try { await window.storage.set(STORE_KEY, JSON.stringify({ entries, deductions, member, docs, theme, onboardSeen, tips })); } catch (e) {} })();
   }, [entries, deductions, member, docs, theme, onboardSeen, loaded]);
 
   const stats = useMemo(() => {
@@ -188,7 +209,7 @@ export default function App() {
       <Fonts />
       {!onboardSeen && <Onboarding onDone={(go) => { setOnboardSeen(true); if (go) setTab("income"); }} />}
       <div style={sheet}>
-        <header style={{ padding: "8px 6px 0" }}>
+        <header className="appbar" style={{ padding: "10px 10px 12px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
               <div style={{ width: 38, height: 38, borderRadius: 11, background: `linear-gradient(135deg, ${C.accent}, #8E8CFF)`, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700, fontSize: 20, boxShadow: "0 4px 12px -2px rgba(94,92,230,0.5)" }}>ภ</div>
@@ -209,17 +230,21 @@ export default function App() {
           </nav>
         </header>
         <main style={{ padding: "18px 4px 26px" }}>
+          <div className="tab-enter" key={tab}>
+          <CoachTip tab={tab} tips={tips} setTips={setTips} />
           {tab === "dash" && <Dashboard stats={stats} member={member} setTab={setTab} />}
           {tab === "income" && <Income entries={entries} setEntries={setEntries} docs={docs} setDocs={setDocs} />}
           {tab === "tax" && <TaxView stats={stats} deductions={deductions} setDeductions={setDeductions} />}
           {tab === "file" && <FileTab stats={stats} entries={entries} member={member} setMember={setMember} deductions={deductions} setTab={setTab} />}
           {tab === "ai" && <Assistant stats={stats} entries={entries} />}
           {tab === "profile" && <ProfileTab member={member} setMember={setMember} stats={stats} setTab={setTab} />}
+          </div>
         </main>
         <footer style={{ padding: "0 6px 8px", color: C.inkFaint, fontSize: 11.5, lineHeight: 1.6 }}>
           ประเมินภาษีเบื้องต้นตามเกณฑ์ภาษีเงินได้บุคคลธรรมดาไทย ปีภาษี {year} ไม่ใช่คำแนะนำทางภาษีอย่างเป็นทางการ ก่อนยื่นจริงควรตรวจสอบกับกรมสรรพากร (rd.go.th) หรือนักบัญชี
         </footer>
       </div>
+      {onboardSeen && <button onClick={() => setOnboardSeen(false)} title="ดูวิธีใช้อีกครั้ง" aria-label="วิธีใช้" style={{ position: "fixed", right: 16, bottom: 16, width: 46, height: 46, borderRadius: 23, border: "none", cursor: "pointer", background: "linear-gradient(135deg, var(--accent), #8E8CFF)", color: "#fff", fontSize: 20, fontWeight: 700, boxShadow: "0 8px 20px -6px rgba(94,92,230,.6)", zIndex: 30 }}>?</button>}
     </div>
   );
 }
@@ -227,7 +252,10 @@ export default function App() {
 const PLATFORMS = ["TikTok", "Instagram", "YouTube", "Facebook", "หลายแพลตฟอร์ม", "ไม่ระบุ"];
 const OCCUPATIONS = ["ครีเอเตอร์/อินฟลูเอนเซอร์", "ฟรีแลนซ์ (ดีไซน์/เขียน/ตัดต่อ)", "ขายของออนไลน์", "ติวเตอร์/สอนพิเศษ", "ช่างภาพ/วิดีโอ", "รับงานทั่วไป", "อื่น ๆ"];
 const initials = (n) => (n || "?").trim().slice(0, 1).toUpperCase();
-const isPremium = (m) => m && m.plan === "premium";
+const ACCT_KEY = "phasi_accounts_v1";
+async function loadAccounts() { try { const r = await window.storage.get(ACCT_KEY); return r && r.value ? JSON.parse(r.value) : []; } catch (e) { return []; } }
+async function saveAccounts(a) { try { await window.storage.set(ACCT_KEY, JSON.stringify(a)); } catch (e) {} }
+async function updateAccount(m) { try { const accts = await loadAccounts(); const i = accts.findIndex(a => a.email === m.email); if (i >= 0) { accts[i] = { ...accts[i], ...m }; await saveAccounts(accts); } } catch (e) {} }
 
 function AccountButton({ member, onClick, active }) {
   if (!member)
@@ -237,7 +265,6 @@ function AccountButton({ member, onClick, active }) {
   return (
     <button onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 8, background: active ? C.surface : "transparent", border: "none", cursor: "pointer", padding: "5px 7px 5px 5px", borderRadius: 999, boxShadow: active ? "0 1px 3px rgba(0,0,0,.12)" : "none" }}>
       <div style={{ width: 32, height: 32, borderRadius: 16, background: `linear-gradient(135deg, ${C.accent}, #8E8CFF)`, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 15 }}>{initials(member.name)}</div>
-      {isPremium(member) && <span style={{ fontSize: 11, fontWeight: 700, color: C.accentDeep }}>PRO</span>}
     </button>
   );
 }
@@ -304,57 +331,67 @@ function Onboarding({ onDone }) {
 
 function SignUpCard({ setMember }) {
   const [mode, setMode] = useState("signup");
-  const [f, setF] = useState({ name: "", email: "", occupation: OCCUPATIONS[0], handle: "", platform: "TikTok", plan: "premium" });
-  const submit = () => {
-    if (!f.name || !f.email) return;
-    setMember({ ...f, joined: new Date().toISOString() });
+  const [f, setF] = useState({ name: "", email: "", password: "", occupation: OCCUPATIONS[0], handle: "", platform: "TikTok" });
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const up = (patch) => setF({ ...f, ...patch });
+  const submit = async () => {
+    setErr("");
+    const email = f.email.trim().toLowerCase();
+    if (mode === "signup") {
+      if (!f.name.trim() || !email || !f.password) { setErr("กรอกชื่อ อีเมล และรหัสผ่านให้ครบ"); return; }
+      if (f.password.length < 6) { setErr("รหัสผ่านอย่างน้อย 6 ตัวอักษร"); return; }
+      setBusy(true);
+      const accts = await loadAccounts();
+      if (accts.some(a => a.email === email)) { setBusy(false); setErr("อีเมลนี้มีบัญชีแล้ว ลองเข้าสู่ระบบ"); return; }
+      const acct = { name: f.name.trim(), email, password: f.password, occupation: f.occupation, handle: f.handle.trim(), platform: f.platform, joined: new Date().toISOString() };
+      await saveAccounts([...accts, acct]); setBusy(false);
+      const { password, ...session } = acct; setMember(session);
+    } else {
+      if (!email || !f.password) { setErr("กรอกอีเมลและรหัสผ่าน"); return; }
+      setBusy(true);
+      const accts = await loadAccounts(); setBusy(false);
+      const acct = accts.find(a => a.email === email);
+      if (!acct) { setErr("ไม่พบบัญชีนี้ ลองสมัครสมาชิกก่อน"); return; }
+      if (acct.password !== f.password) { setErr("รหัสผ่านไม่ถูกต้อง"); return; }
+      const { password, ...session } = acct; setMember(session);
+    }
   };
   return (
     <Card>
       <div style={{ textAlign: "center", padding: "6px 0 4px" }}>
         <div style={{ width: 54, height: 54, borderRadius: 16, background: `linear-gradient(135deg, ${C.accent}, #8E8CFF)`, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 28, fontWeight: 700, margin: "0 auto 12px", boxShadow: "0 8px 20px -6px rgba(94,92,230,.6)" }}>ภ</div>
-        <div style={{ fontSize: 20, fontWeight: 700, color: C.ink, letterSpacing: -0.4 }}>{mode === "signup" ? "สร้างบัญชี ภาษีง่าย" : "ยินดีต้อนรับกลับ"}</div>
-        <div style={{ fontSize: 13, color: C.inkSoft, marginTop: 3 }}>ผู้ช่วยเรื่องเงิน &amp; ภาษี ของฟรีแลนซ์และครีเอเตอร์</div>
+        <div style={{ fontSize: 20, fontWeight: 700, color: C.ink, letterSpacing: -0.4 }}>{mode === "signup" ? "สร้างบัญชี ภาษีง่าย (ฟรี)" : "ยินดีต้อนรับกลับ"}</div>
+        <div style={{ fontSize: 13, color: C.inkSoft, marginTop: 3 }}>ช่วงเปิดตัว ใช้ฟรีทุกฟีเจอร์</div>
       </div>
       <div style={{ display: "flex", background: C.surface2, borderRadius: 12, padding: 4, margin: "16px 0" }}>
         {[["signup", "สมัครสมาชิก"], ["login", "เข้าสู่ระบบ"]].map(([k, l]) => (
-          <button key={k} onClick={() => setMode(k)} style={{ ...tabBtn(mode === k), flex: 1 }}>{l}</button>
+          <button key={k} onClick={() => { setMode(k); setErr(""); }} style={{ ...tabBtn(mode === k), flex: 1 }}>{l}</button>
         ))}
       </div>
       <div style={{ display: "grid", gap: 10 }}>
-        <input placeholder="ชื่อที่ใช้แสดง" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} style={input} />
-        <input placeholder="อีเมล" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} style={input} />
+        {mode === "signup" && <input placeholder="ชื่อที่ใช้แสดง" value={f.name} onChange={e => up({ name: e.target.value })} style={input} />}
+        <input placeholder="อีเมล" type="email" value={f.email} onChange={e => up({ email: e.target.value })} style={input} />
+        <input placeholder="รหัสผ่าน" type="password" value={f.password} onChange={e => up({ password: e.target.value })} onKeyDown={e => e.key === "Enter" && submit()} style={input} />
         {mode === "signup" && <>
-          <select value={f.occupation} onChange={e => setF({ ...f, occupation: e.target.value })} style={input}>
+          <select value={f.occupation} onChange={e => up({ occupation: e.target.value })} style={input}>
             {OCCUPATIONS.map(o => <option key={o} value={o}>{o}</option>)}
           </select>
-          <input placeholder="@ชื่อช่อง/แฮนเดิล (ไม่บังคับ)" value={f.handle} onChange={e => setF({ ...f, handle: e.target.value })} style={input} />
-          <select value={f.platform} onChange={e => setF({ ...f, platform: e.target.value })} style={input}>
+          <input placeholder="@ชื่อช่อง/แฮนเดิล (ไม่บังคับ)" value={f.handle} onChange={e => up({ handle: e.target.value })} style={input} />
+          <select value={f.platform} onChange={e => up({ platform: e.target.value })} style={input}>
             {PLATFORMS.map(p => <option key={p} value={p}>{p}</option>)}
           </select>
         </>}
-        {mode === "login" && <input placeholder="รหัสผ่าน" type="password" style={input} />}
       </div>
-      {mode === "signup" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
-          {[["free", "Free", "คำนวณภาษี + บันทึกรายได้"], ["premium", "Premium", "สอนยื่น + วางแผนลดหย่อน"]].map(([k, t, d]) => (
-            <div key={k} onClick={() => setF({ ...f, plan: k })} style={{ cursor: "pointer", border: `2px solid ${f.plan === k ? C.accent : C.line}`, borderRadius: 14, padding: "12px 13px", background: f.plan === k ? "rgba(94,92,230,.06)" : C.surface }}>
-              <div style={{ fontWeight: 700, color: C.ink, fontSize: 14 }}>{t} {k === "premium" && "★"}</div>
-              <div style={{ fontSize: 11.5, color: C.inkSoft, marginTop: 3, lineHeight: 1.4 }}>{d}</div>
-            </div>
-          ))}
-        </div>
-      )}
-      <button onClick={submit} style={{ ...primaryBtn, width: "100%", marginTop: 16 }}>{mode === "signup" ? "สร้างบัญชี" : "เข้าสู่ระบบ"}</button>
-      <div style={{ fontSize: 11, color: C.inkFaint, marginTop: 10, textAlign: "center", lineHeight: 1.6 }}>* ตัวอย่างระบบสมาชิกฝั่งหน้าจอ — การยืนยันตัวตน/ชำระเงินจริงต้องต่อกับเซิร์ฟเวอร์ของคุณเอง</div>
+      {err && <div style={{ fontSize: 12.5, color: C.red, marginTop: 10, textAlign: "center" }}>{err}</div>}
+      <button onClick={submit} disabled={busy} style={{ ...primaryBtn, width: "100%", marginTop: 16, opacity: busy ? 0.6 : 1 }}>{busy ? "กำลังดำเนินการ…" : (mode === "signup" ? "สร้างบัญชี" : "เข้าสู่ระบบ")}</button>
+      <div style={{ fontSize: 11, color: C.inkFaint, marginTop: 10, textAlign: "center", lineHeight: 1.6 }}>ข้อมูลบัญชีถูกเก็บไว้ในเครื่อง/เบราว์เซอร์นี้เท่านั้น (ยังไม่ส่งขึ้นเซิร์ฟเวอร์) — เข้าสู่ระบบจากเครื่องเดิมได้</div>
     </Card>
   );
 }
-
 function ProfileTab({ member, setMember, stats, setTab }) {
   if (!member) return <SignUpCard setMember={setMember} />;
-  const upd = (patch) => setMember({ ...member, ...patch });
-  const pro = isPremium(member);
+  const upd = (patch) => { const m = { ...member, ...patch }; setMember(m); updateAccount(m); };
   const joined = member.joined ? new Date(member.joined).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" }) : "วันนี้";
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -362,8 +399,8 @@ function ProfileTab({ member, setMember, stats, setTab }) {
         <div style={{ width: 76, height: 76, borderRadius: 24, background: `linear-gradient(135deg, ${C.accent}, #8E8CFF)`, color: "#fff", fontSize: 36, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", margin: "4px auto 12px", boxShadow: "0 10px 24px -8px rgba(94,92,230,.6)" }}>{initials(member.name)}</div>
         <div style={{ fontSize: 21, fontWeight: 700, color: C.ink, letterSpacing: -0.4 }}>{member.name}</div>
         <div style={{ fontSize: 13.5, color: C.inkSoft, marginTop: 2 }}>{member.occupation || "ฟรีแลนซ์/ครีเอเตอร์"}{member.handle ? " · " + (member.handle.startsWith("@") ? member.handle : "@" + member.handle) : ""}</div>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 10, padding: "5px 13px", borderRadius: 999, background: pro ? "rgba(94,92,230,.1)" : C.surface2, color: pro ? C.accentDeep : C.inkSoft, fontSize: 12.5, fontWeight: 600 }}>
-          {pro ? "★ สมาชิก Premium" : "บัญชี Free"} · สมาชิกตั้งแต่ {joined}
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 10, padding: "5px 13px", borderRadius: 999, background: "rgba(94,92,230,.1)", color: C.accentDeep, fontSize: 12.5, fontWeight: 600 }}>
+          ใช้ฟรีทุกฟีเจอร์ · สมาชิกตั้งแต่ {joined}
         </div>
       </Card>
 
@@ -378,29 +415,19 @@ function ProfileTab({ member, setMember, stats, setTab }) {
           <Field label="แพลตฟอร์มหลัก">
             <select value={member.platform || "TikTok"} onChange={e => upd({ platform: e.target.value })} style={input}>{PLATFORMS.map(p => <option key={p}>{p}</option>)}</select>
           </Field>
-          <Field label="อีเมล"><input value={member.email} onChange={e => upd({ email: e.target.value })} style={input} /></Field>
+          <Field label="อีเมล (ใช้เข้าสู่ระบบ)"><div style={{ ...input, color: C.inkSoft, display: "flex", alignItems: "center", background: C.surface2 }}>{member.email}</div></Field>
         </div>
       </Card>
 
       <Card>
-        <CardTitle>แพ็กเกจสมาชิก</CardTitle>
-        {pro ? (
-          <div style={{ marginTop: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(94,92,230,.07)", borderRadius: 14, padding: "14px 16px" }}>
-              <div>
-                <div style={{ fontWeight: 700, color: C.ink }}>★ Premium</div>
-                <div style={{ fontSize: 12.5, color: C.inkSoft, marginTop: 2 }}>ปลดล็อกสอนยื่น + วางแผนลดหย่อนครบ</div>
-              </div>
-              <span style={{ fontSize: 12, color: C.green, fontWeight: 600 }}>ใช้งานอยู่</span>
-            </div>
-            <button onClick={() => upd({ plan: "free" })} style={{ ...ghostBtn, width: "100%", marginTop: 12 }}>เปลี่ยนเป็น Free</button>
+        <CardTitle>แพ็กเกจ</CardTitle>
+        <div style={{ marginTop: 12, display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(36,138,61,0.08)", borderRadius: 14, padding: "14px 16px" }}>
+          <div>
+            <div style={{ fontWeight: 700, color: C.ink }}>🎉 ใช้ฟรีทุกฟีเจอร์</div>
+            <div style={{ fontSize: 12.5, color: C.inkSoft, marginTop: 2 }}>ช่วงเปิดตัว — สอนยื่น + วางแผนลดหย่อน + คลังเอกสาร ครบ ไม่มีค่าใช้จ่าย</div>
           </div>
-        ) : (
-          <div style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 13.5, color: C.inkSoft, lineHeight: 1.6 }}>อัปเกรดเป็น Premium เพื่อปลดล็อกคู่มือสอนยื่นภาษีแบบจับมือทำ, ตัววางแผนลดหย่อนสู่ภาษี 0 และเตรียมยื่นกึ่งอัตโนมัติ</div>
-            <button onClick={() => upd({ plan: "premium" })} style={{ ...primaryBtn, width: "100%", marginTop: 12 }}>★ อัปเกรดเป็น Premium</button>
-          </div>
-        )}
+          <span style={{ fontSize: 12, color: C.green, fontWeight: 600 }}>ฟรี</span>
+        </div>
       </Card>
 
       <Card style={{ background: "transparent", boxShadow: "none", padding: 0 }}>
@@ -606,7 +633,7 @@ function Income({ entries, setEntries, docs, setDocs }) {
     <div style={{ display: "grid", gap: 16 }}>
       <Card>
         <CardTitle>เพิ่มงานใหม่</CardTitle>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 12 }}>
+        <div className="grid2" style={{ marginTop: 12 }}>
           <Field label="วันที่รับเงิน"><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} style={input} /></Field>
           <Field label="ผู้จ้าง / ลูกค้า / งาน"><input placeholder="เช่น งานรีวิว Brand A, ลูกค้า X" value={form.brand} onChange={e => setForm({ ...form, brand: e.target.value })} style={input} /></Field>
           <Field label="จำนวนเงิน (บาท)"><input type="number" placeholder="0" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} style={input} /></Field>
@@ -967,7 +994,6 @@ function Tutorial({ steps }) {
 }
 
 function PremiumGate({ steps, member, setMember, setTab }) {
-  const signedIn = !!member;
   return (
     <Card style={{ marginTop: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -981,7 +1007,7 @@ function PremiumGate({ steps, member, setMember, setTab }) {
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, background: "linear-gradient(180deg, rgba(245,245,247,0.25), rgba(245,245,247,0.94))" }}>
           <div style={{ fontSize: 26 }}>🔒</div>
           <div style={{ fontWeight: 700, fontSize: 17, color: C.ink, letterSpacing: -0.3 }}>สอนยื่นแบบจับมือทำ ทีละขั้น</div>
-          <div style={{ fontSize: 12.5, color: C.inkSoft }}>ภาพตัวอย่างชี้ชัดว่ากรอกตรงไหน ติ๊กตรงไหน</div>
+          <div style={{ fontSize: 12.5, color: C.inkSoft }}>เข้าสู่ระบบเพื่อใช้ฟรี — ภาพชี้ชัดว่ากรอกตรงไหน</div>
         </div>
       </div>
       <ul style={{ fontSize: 13, color: C.inkSoft, margin: "14px 0", paddingLeft: 18, lineHeight: 1.9 }}>
@@ -989,10 +1015,8 @@ function PremiumGate({ steps, member, setMember, setTab }) {
         <li>ตัววางแผนลดหย่อนสู่ภาษี 0 + สไลเดอร์จำลองซื้อ</li>
         <li>เตรียมยอดทุกช่อง ภ.ง.ด.90 พร้อมปุ่มคัดลอก + ลิงก์ e-Filing</li>
       </ul>
-      <button onClick={() => signedIn ? setMember({ ...member, plan: "premium" }) : setTab("profile")} style={{ ...primaryBtn, width: "100%" }}>
-        {signedIn ? "★ อัปเกรดเป็น Premium" : "เข้าสู่ระบบ / สมัครเพื่อปลดล็อก"}
-      </button>
-      <div style={{ fontSize: 11, color: C.inkFaint, marginTop: 8, textAlign: "center" }}>* ตัวอย่างระบบสมาชิก — การชำระเงินจริงต้องต่อกับเซิร์ฟเวอร์ของคุณเอง</div>
+      <button onClick={() => setTab("profile")} style={{ ...primaryBtn, width: "100%" }}>เข้าสู่ระบบ / สมัครสมาชิก (ฟรี)</button>
+      <div style={{ fontSize: 11, color: C.inkFaint, marginTop: 8, textAlign: "center" }}>ช่วงเปิดตัวใช้ฟรีทุกฟีเจอร์ — แค่สมัคร/เข้าสู่ระบบก็ใช้งานได้เลย</div>
     </Card>
   );
 }
@@ -1173,7 +1197,7 @@ function FileTab({ stats, entries, member, setMember, deductions, setTab }) {
         <div style={{ fontSize: 11.5, color: C.inkFaint, marginTop: 8, lineHeight: 1.6 }}>⚠ สรรพากรย้ำ: ไม่มีนโยบายส่งอีเมล/SMS ให้กดลิงก์คืนภาษี อย่าหลงกลมิจฉาชีพ ยื่นผ่าน efiling.rd.go.th เท่านั้น</div>
       </Card>
 
-      {isPremium(member) ? (
+      {member ? (
         <>
           <Tutorial steps={steps} />
           <AdviceCard stats={stats} deductions={deductions} />
@@ -1264,7 +1288,7 @@ const wrap = { fontFamily: "'Anuphan', sans-serif", background: C.paper, minHeig
 const sheet = { maxWidth: 720, margin: "0 auto", overflow: "visible" };
 const grid3 = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 };
 const input = { width: "100%", boxSizing: "border-box", padding: "11px 13px", borderRadius: 12, border: `1px solid ${C.line}`, background: C.paper, color: C.ink, fontSize: 14, fontFamily: "'Anuphan', sans-serif", outline: "none" };
-const primaryBtn = { background: C.accent, color: "#fff", border: "none", borderRadius: 12, padding: "11px 16px", fontSize: 14.5, fontWeight: 600, cursor: "pointer", fontFamily: "'Anuphan', sans-serif", height: 44 };
+const primaryBtn = { background: "linear-gradient(135deg, var(--accent), #8E8CFF)", color: "#fff", border: "none", borderRadius: 12, padding: "11px 16px", fontSize: 14.5, fontWeight: 600, cursor: "pointer", fontFamily: "'Anuphan', sans-serif", height: 44, boxShadow: "0 6px 16px -7px rgba(94,92,230,.55)" };
 const delBtn = { background: "none", border: "none", color: C.inkFaint, cursor: "pointer", fontSize: 13, padding: 4, lineHeight: 1 };
 const ghostBtn = { background: C.surface2, color: C.ink, border: "none", borderRadius: 12, padding: "0 18px", height: 44, fontSize: 14.5, fontWeight: 600, cursor: "pointer", fontFamily: "'Anuphan', sans-serif" };
 const stepBtn = { background: C.surface2, border: "none", color: C.ink, cursor: "pointer", width: 26, height: 28, fontSize: 16, lineHeight: 1, borderRadius: 7 };
@@ -1276,8 +1300,15 @@ function Fonts() {
   return (
     <style>{`
       @import url('https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;600;700&display=swap');
-      [data-theme="light"]{--paper:#F5F5F7;--surface:#FFFFFF;--surface2:#F0F0F4;--ink:#1D1D1F;--inkSoft:#6E6E73;--inkFaint:#A1A1A8;--accent:#5E5CE6;--accentDeep:#4B49C8;--green:#248A3D;--red:#D83A2E;--line:rgba(0,0,0,0.08);--lineSoft:rgba(0,0,0,0.045);}
-      [data-theme="dark"]{--paper:#0A0A0C;--surface:#1C1C1E;--surface2:#2C2C2E;--ink:#F5F5F7;--inkSoft:#A1A1AA;--inkFaint:#6E6E73;--accent:#7D7BFF;--accentDeep:#9E9CFF;--green:#32D74B;--red:#FF6961;--line:rgba(255,255,255,0.12);--lineSoft:rgba(255,255,255,0.07);}
+      [data-theme="light"]{--paper:#F5F5F7;--surface:#FFFFFF;--surface2:#F0F0F4;--ink:#1D1D1F;--inkSoft:#6E6E73;--inkFaint:#A1A1A8;--accent:#5E5CE6;--accentDeep:#4B49C8;--green:#248A3D;--red:#D83A2E;--line:rgba(0,0,0,0.08);--lineSoft:rgba(0,0,0,0.045);--bar:rgba(245,245,247,0.82);}
+      [data-theme="dark"]{--paper:#0A0A0C;--surface:#1C1C1E;--surface2:#2C2C2E;--ink:#F5F5F7;--inkSoft:#A1A1AA;--inkFaint:#6E6E73;--accent:#7D7BFF;--accentDeep:#9E9CFF;--green:#32D74B;--red:#FF6961;--line:rgba(255,255,255,0.12);--lineSoft:rgba(255,255,255,0.07);--bar:rgba(10,10,12,0.82);}
+      .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+      @media (max-width:540px){ .grid2{grid-template-columns:1fr;} }
+      @keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+      @keyframes pop{from{opacity:0;transform:scale(.97) translateY(6px);}to{opacity:1;transform:none;}}
+      .tab-enter>*{animation:fadeUp .35s ease both;}
+      .coach{animation:pop .3s ease both;}
+      .appbar{position:sticky;top:0;z-index:20;background:var(--bar);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--lineSoft);}
       * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; box-sizing: border-box; }
       input, button, select { font-family: 'Anuphan', sans-serif; }
       input::placeholder { color: ${C.inkFaint}; }
